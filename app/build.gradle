@@ -11,8 +11,12 @@ android {
 
     signingConfigs {
         release {
-            storeFile file('../nowhere-release-key.jks')
-            keyAlias 'nowhere-key'
+            // CI(GitHub Actions)에서는 -PNOWHERE_STORE_FILE 등으로 업로드 키를 넘긴다.
+            // 값이 없으면 예전처럼 저장소 밖의 nowhere-release-key.jks 를 쓴다 (Android Studio 서명 마법사용).
+            storeFile file(project.findProperty('NOWHERE_STORE_FILE') ?: '../nowhere-release-key.jks')
+            storePassword project.findProperty('NOWHERE_STORE_PASSWORD') ?: null
+            keyAlias project.findProperty('NOWHERE_KEY_ALIAS') ?: 'nowhere-key'
+            keyPassword project.findProperty('NOWHERE_KEY_PASSWORD') ?: null
         }
     }
 
@@ -35,7 +39,10 @@ android {
         }
         release {
             minifyEnabled false
-            //signingConfig signingConfigs.release//
+            // CI 에서 업로드 키를 넘겼을 때만 서명 (Google Play 업로드용 .aab)
+            if (project.hasProperty('NOWHERE_STORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
