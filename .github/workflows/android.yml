@@ -26,6 +26,8 @@ jobs:
   build:
     name: Assemble debug APK
     runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.NOWHERE_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,3 +63,41 @@ jobs:
             휴대폰에서 아래 nowhere-test.apk 를 눌러 받아 설치하세요.
             빌드 커밋: ${{ github.sha }}
           files: nowhere-test.apk
+
+      # 업로드 키가 저장소 Secrets 에 있으면 Google Play 에 올릴 서명된 .aab 를 만든다 (main 에서만).
+      # 필요한 Secrets: NOWHERE_KEYSTORE_BASE64, NOWHERE_KEYSTORE_PASSWORD, NOWHERE_KEY_ALIAS, NOWHERE_KEY_PASSWORD
+      - name: Signed bundle (.aab for Google Play)
+        if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
+        env:
+          KEY_B64: ${{ secrets.NOWHERE_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.NOWHERE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NOWHERE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NOWHERE_KEY_PASSWORD }}
+        run: |
+          trim() { printf '%s' "$1" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'; }
+          # 붙여넣을 때 섞인 줄바꿈·공백(윈도우 CR 포함)은 지운 뒤 푼다
+          printf '%s' "$KEY_B64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks" \
+            || { echo "::error::NOWHERE_KEYSTORE_BASE64 is not valid base64"; exit 1; }
+          KS_PASS="$(trim "$KS_PASS")"; KEY_ALIAS="$(trim "$KEY_ALIAS")"; KEY_PASS="$(trim "$KEY_PASS")"
+          [ -n "$KEY_PASS" ] || KEY_PASS="$KS_PASS"
+          if ! keytool -list -v -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KS_PASS" -alias "$KEY_ALIAS" > alias.txt 2>&1; then
+            echo "::error::Keystore password or alias is wrong"
+            keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$KS_PASS" 2>&1 | grep -i entry | cut -d, -f1 | sed 's/^/  alias: /' || true
+            exit 1
+          fi
+          grep -E "SHA1:" alias.txt; rm -f alias.txt
+          ./gradlew --no-daemon bundleRelease \
+            -PNOWHERE_STORE_FILE="$RUNNER_TEMP/upload.jks" \
+            -PNOWHERE_STORE_PASSWORD="$KS_PASS" \
+            -PNOWHERE_KEY_ALIAS="$KEY_ALIAS" \
+            -PNOWHERE_KEY_PASSWORD="$KEY_PASS"
+          cp app/build/outputs/bundle/release/app-release.aab NOWHERE.aab
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - name: Upload signed bundle
+        if: env.HAS_KEY == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOWHERE-play-bundle
+          path: NOWHERE.aab
+          if-no-files-found: error
