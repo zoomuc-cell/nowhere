@@ -223,6 +223,27 @@ final class MainViewController: WebScreenViewController,
 
         Toast.show("사진 기록 완료\n방향: \(directionText)\nGPS 정확도: \(Format.int(record.locationAccuracy))m", .long)
         showStatus("📷 사진 \(photoDatabase.getTotalRecords())장 저장 · 방향 \(directionText)")
+
+        // 촬영 직후 카테고리 고르기 (건너뛰면 "분류 안 됨")
+        askPhotoCategory(photoId: record.id, attempt: 0)
+    }
+
+    /// 카메라 화면이 완전히 닫힌 뒤 카테고리 선택 창을 띄운다.
+    private func askPhotoCategory(photoId: String, attempt: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+            guard let self = self else { return }
+            if self.presentedViewController != nil {
+                if attempt < 8 { self.askPhotoCategory(photoId: photoId, attempt: attempt + 1) }
+                return
+            }
+            PhotoCategoryDialogs.pick(from: self, title: "이 사진의 카테고리", current: nil,
+                                      allowSkip: true, sourceView: nil) { category in
+                PhotoCategoryStore.shared.setCategory([photoId], category)
+                if let category = category {
+                    Toast.show("카테고리: \(category)", .short)
+                }
+            }
+        }
     }
 
     // MARK: - 상태 표시
