@@ -898,6 +898,18 @@ class MainActivity : AppCompatActivity() {
             "📷 사진 ${photoDatabase.getTotalRecords()}장 저장 · 방향 $directionText"
         )
 
+        // 촬영 직후 카테고리 고르기 (건너뛰면 "분류 안 됨")
+        val categoryStore = PhotoCategoryStore(this)
+        PhotoCategoryDialogs.pick(
+            this, categoryStore, "이 사진의 카테고리",
+            current = null, allowSkip = true
+        ) { category ->
+            categoryStore.setCategory(listOf(record.id), category)
+            if (category != null) {
+                Toast.makeText(this, "카테고리: $category", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         Log.d(
             "NOWHERE",
             "사진 기록: ${record.latitude}, ${record.longitude}, " +

@@ -201,5 +201,87 @@ final class PhotoDatabase {
         let ids = Set(toDelete.map { $0.id })
         records.removeAll { ids.contains($0.id) }
         store.replaceAll(records)
+        // 지운 사진의 카테고리 정보도 함께 정리
+        PhotoCategoryStore.shared.forget(ids)
+    }
+}
+
+/// 사진 카테고리 저장소 (Android PhotoCategoryStore 대응).
+/// 사진 기록은 그대로 두고, 카테고리 목록과 "사진 id → 카테고리 이름"만 UserDefaults에 저장한다.
+/// 기존 사진은 자동으로 "분류 안 됨".
+final class PhotoCategoryStore {
+    static let shared = PhotoCategoryStore()
+
+    static let unassigned = "분류 안 됨"
+    static let maxNameLength = 20
+    static let defaultCategories = ["현장", "점검", "공사", "기타"]
+
+    private let defaults = UserDefaults.standard
+    private let listKey = "photo_categories.list"
+    private let mapKey = "photo_categories.map"
+
+    private init() {}
+
+    func categories() -> [String] {
+        return defaults.stringArray(forKey: listKey) ?? PhotoCategoryStore.defaultCategories
+    }
+
+    private func saveCategories(_ list: [String]) {
+        defaults.set(list, forKey: listKey)
+    }
+
+    private func map() -> [String: String] {
+        return (defaults.dictionary(forKey: mapKey) as? [String: String]) ?? [:]
+    }
+
+    private func saveMap(_ value: [String: String]) {
+        defaults.set(value, forKey: mapKey)
+    }
+
+    /// 사진의 카테고리. 없거나 지워진 카테고리면 nil(= 분류 안 됨).
+    func category(of photoId: String) -> String? {
+        guard let name = map()[photoId], categories().contains(name) else { return nil }
+        return name
+    }
+
+    func setCategory(_ photoIds: [String], _ category: String?) {
+        var current = map()
+        for id in photoIds {
+            current[id] = category
+        }
+        saveMap(current)
+    }
+
+    /// 이름을 정리해서 돌려준다. 비었거나 이미 있으면 nil.
+    func cleanName(_ input: String, except: String? = nil) -> String? {
+        let name = String(input.trimmingCharacters(in: .whitespacesAndNewlines).prefix(PhotoCategoryStore.maxNameLength))
+        if name.isEmpty || name == PhotoCategoryStore.unassigned { return nil }
+        if categories().contains(where: { $0 == name && $0 != except }) { return nil }
+        return name
+    }
+
+    @discardableResult
+    func add(_ input: String) -> String? {
+        guard let name = cleanName(input) else { return nil }
+        saveCategories(categories() + [name])
+        return name
+    }
+
+    @discardableResult
+    func rename(_ oldName: String, to input: String) -> Bool {
+        guard let name = cleanName(input, except: oldName) else { return false }
+        saveCategories(categories().map { $0 == oldName ? name : $0 })
+        saveMap(map().mapValues { $0 == oldName ? name : $0 })
+        return true
+    }
+
+    /// 카테고리를 지우면 그 사진들은 "분류 안 됨"이 된다. 사진은 지우지 않는다.
+    func remove(_ name: String) {
+        saveCategories(categories().filter { $0 != name })
+        saveMap(map().filter { $0.value != name })
+    }
+
+    func forget(_ photoIds: Set<String>) {
+        saveMap(map().filter { !photoIds.contains($0.key) })
     }
 }
