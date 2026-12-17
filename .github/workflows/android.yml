@@ -49,6 +49,16 @@ jobs:
             [ -f "$MAP" ] && awk '/^[^ #].* -> .*:$/ {n++; split($0,a," -> "); sub(/:$/,"",a[2]); if (a[1]!=a[2]) o++} END {printf "R8 renamed classes: %d / %d (%.0f%%)\n", o, n, 100*o/n}' "$MAP"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # 스토어용(release) 코드도 R8 로 잘 줄여지는지 확인한다 (서명 없이 빌드만).
+      - name: Release build check (R8 coverage)
+        run: |
+          ./gradlew --no-daemon assembleRelease
+          {
+            echo "release:"
+            unzip -l app/build/outputs/apk/release/*.apk | awk '/classes[0-9]*\.dex$/ {s+=$1} END {printf "TOTAL DEX: %.2f MB\n", s/1048576}'
+            awk '/^[^ #].* -> .*:$/ {n++; split($0,a," -> "); sub(/:$/,"",a[2]); if (a[1]!=a[2]) o++} END {printf "R8 renamed classes: %d / %d (%.0f%%)\n", o, n, 100*o/n}' app/build/outputs/mapping/release/mapping.txt
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v4
         with:
           name: nowhere-debug-apk
