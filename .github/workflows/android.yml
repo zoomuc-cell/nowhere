@@ -42,7 +42,12 @@ jobs:
       # Google Play 기준: DEX(앱 코드)가 10MB 이상이면 R8 로 줄여야 한다. 크기를 기록해 둔다.
       - name: Report DEX size
         run: |
-          unzip -l app/build/outputs/apk/debug/*.apk | awk '/classes[0-9]*\.dex$/ {s+=$1; print} END {printf "TOTAL DEX: %.2f MB\n", s/1048576}' | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            unzip -l app/build/outputs/apk/debug/*.apk | awk '/classes[0-9]*\.dex$/ {s+=$1; print} END {printf "TOTAL DEX: %.2f MB\n", s/1048576}'
+            MAP=app/build/outputs/mapping/debug/mapping.txt
+            # mapping.txt 의 클래스 줄: "원래이름 -> 바뀐이름:" (이름이 바뀌었으면 난독화된 것)
+            [ -f "$MAP" ] && awk '/^[^ #].* -> .*:$/ {n++; split($0,a," -> "); sub(/:$/,"",a[2]); if (a[1]!=a[2]) o++} END {printf "R8 renamed classes: %d / %d (%.0f%%)\n", o, n, 100*o/n}' "$MAP"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
