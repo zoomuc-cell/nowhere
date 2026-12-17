@@ -24,8 +24,8 @@ android {
         applicationId 'com.auratechnologies.nowhere'
         minSdk 24
         targetSdk 36
-        versionCode 10
-        versionName '5.4'
+        versionCode 11
+        versionName '5.4.1'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         manifestPlaceholders = [appLabel: 'NOWHERE']
     }
@@ -36,9 +36,16 @@ android {
         debug {
             applicationIdSuffix '.test'
             manifestPlaceholders = [appLabel: 'NOWHERE 테스트']
+            // 휴대폰 테스트용 앱도 스토어 앱과 같은 방식(R8)으로 코드를 줄여서,
+            // 줄이기 때문에 생기는 문제를 출시 전에 갤럭시에서 미리 확인할 수 있게 한다.
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
-            minifyEnabled false
+            // R8: 코드 줄이기·최적화·난독화 (Google Play DEX 기준, 2027-02-15 부터)
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // CI 에서 업로드 키를 넘겼을 때만 서명 (Google Play 업로드용 .aab)
             if (project.hasProperty('NOWHERE_STORE_FILE')) {
                 signingConfig signingConfigs.release
