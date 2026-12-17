@@ -6,7 +6,6 @@ import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.SensorManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -27,6 +26,7 @@ class PhotoRecordsActivity : AppCompatActivity() {
 
     companion object {
         private const val FILTER_ALL = "__all__"
+        private const val CARD_IMAGE_HEIGHT = 520
     }
 
     private lateinit var photoDatabase: PhotoDatabase
@@ -42,6 +42,10 @@ class PhotoRecordsActivity : AppCompatActivity() {
     private lateinit var root: LinearLayout
     private var listScrollY = 0
 
+    // 사진은 화면 크기만큼만 줄여서 읽는다 (원본을 올리면 메모리를 크게 차지함)
+    private lateinit var thumbnails: PhotoThumbnails
+    private var releasedWhileHidden = false
+
     private val accent = Color.rgb(21, 101, 192)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +53,7 @@ class PhotoRecordsActivity : AppCompatActivity() {
 
         photoDatabase = PhotoDatabase(this)
         categoryStore = PhotoCategoryStore(this)
+        thumbnails = PhotoThumbnails(this)
 
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -58,6 +63,36 @@ class PhotoRecordsActivity : AppCompatActivity() {
         setContentView(root)
 
         render()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (releasedWhileHidden) {
+            releasedWhileHidden = false
+            render()
+        }
+    }
+
+    // 화면이 가려지면(다른 앱으로 가거나 공유 창이 뜨면) 사진 메모리를 놓아준다.
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) {
+            root.removeAllViews()
+            thumbnails.clear()
+            releasedWhileHidden = true
+        }
+    }
+
+    override fun onDestroy() {
+        thumbnails.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // 메모리가 부족하다는 신호가 오면 캐시를 비운다 (화면에 보이는 사진은 그대로)
+        @Suppress("DEPRECATION")
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) thumbnails.clear()
     }
 
     @Deprecated("Deprecated in Java")
@@ -317,14 +352,13 @@ class PhotoRecordsActivity : AppCompatActivity() {
         val imageView = ImageView(this).apply {
             layoutParams = android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                520
+                CARD_IMAGE_HEIGHT
             )
             scaleType = ImageView.ScaleType.CENTER_CROP
             if (selecting && !isSelected) alpha = 0.55f
 
-            try {
-                setImageURI(Uri.parse(record.photoUri))
-            } catch (_: Exception) {
+            setBackgroundColor(Color.rgb(230, 233, 236))
+            thumbnails.load(this, record.photoUri, cardImageWidth(), CARD_IMAGE_HEIGHT, fit = false) {
                 setBackgroundColor(Color.LTGRAY)
             }
 
@@ -431,6 +465,10 @@ class PhotoRecordsActivity : AppCompatActivity() {
         return card
     }
 
+    /** 목록 사진 칸의 가로 크기 (화면 폭에서 여백을 뺀 값). */
+    private fun cardImageWidth(): Int =
+        (resources.displayMetrics.widthPixels - 104).coerceAtLeast(CARD_IMAGE_HEIGHT)
+
     private fun toggleSelection(record: PhotoRecord) {
         if (!selectedIds.remove(record.id)) selectedIds.add(record.id)
         render()
@@ -445,10 +483,8 @@ class PhotoRecordsActivity : AppCompatActivity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setBackgroundColor(Color.BLACK)
 
-            try {
-                setImageURI(Uri.parse(record.photoUri))
-            } catch (_: Exception) {
-            }
+            val metrics = resources.displayMetrics
+            thumbnails.load(this, record.photoUri, metrics.widthPixels, metrics.heightPixels, fit = true)
 
             setOnClickListener {
                 dialog.dismiss()
@@ -456,6 +492,8 @@ class PhotoRecordsActivity : AppCompatActivity() {
         }
 
         dialog.setContentView(imageView)
+        // 닫으면 큰 사진을 바로 놓아준다
+        dialog.setOnDismissListener { imageView.setImageDrawable(null) }
 
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.BLACK))

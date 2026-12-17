@@ -39,6 +39,11 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 
+      # Google Play 기준: DEX(앱 코드)가 10MB 이상이면 R8 로 줄여야 한다. 크기를 기록해 둔다.
+      - name: Report DEX size
+        run: |
+          unzip -l app/build/outputs/apk/debug/*.apk | awk '/classes[0-9]*\.dex$/ {s+=$1; print} END {printf "TOTAL DEX: %.2f MB\n", s/1048576}' | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v4
         with:
           name: nowhere-debug-apk
