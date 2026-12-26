@@ -26,18 +26,21 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let navigation = LightStatusNavigationController(rootViewController: MainViewController())
+        let navigation = StatusBarNavigationController(rootViewController: MainViewController())
         navigation.navigationBar.prefersLargeTitles = false
+        navigation.navigationBar.tintColor = UIColor(red: 0x12 / 255, green: 0x59 / 255, blue: 0xC3 / 255, alpha: 1)
 
         let window = UIWindow(windowScene: windowScene)
+        // 화면이 밝은 바탕 하나로 만들어져 있어 어두운 모드에서도 밝게 둔다
+        window.overrideUserInterfaceStyle = .light
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         self.window = window
     }
 }
 
-/// 홈 화면(어두운 배경)에서는 상태 표시줄 글자를 흰색으로 보이게 한다.
-final class LightStatusNavigationController: UINavigationController {
+/// 상태 표시줄 글자색을 지금 보이는 화면이 정하게 한다 (사진을 크게 볼 때는 흰색).
+final class StatusBarNavigationController: UINavigationController {
     override var childForStatusBarStyle: UIViewController? {
         return topViewController
     }

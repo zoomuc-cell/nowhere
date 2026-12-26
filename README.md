@@ -13,14 +13,14 @@ NOWHERE는 내가 어디로 어떻게 이동했는지, 어디서 어느 방향�
 
 | 구분 | 기능 | 무료 / Pro |
 | --- | --- | --- |
-| 지금 이 순간 | 현장 사진 촬영 (촬영 순간의 위치·방향·이동 상태를 함께 저장, 사진 EXIF에도 기록) | 무료 |
-| | 현재 위치 (좌표, 고도, 정확도, 방향) | 무료 |
-| 사진 기록 | 촬영 사진 기록, 사진 촬영 위치 지도, 사진 촬영 방향 지도 | 무료 |
-| | 이동 경로 지도 (도보·차량·엘리베이터 등 이동 상태 표시) | 무료 |
-| 통합 기록 | 통합 기록 지도 | 무료 |
-| | 시간순 기록 (타임라인) | Pro |
+| 지도 | 오늘(또는 고른 날짜)의 이동 경로, 사진, 바라본 방향, 이동 거리와 시간 | 무료 |
+| | 현재 위치 (좌표, 고도, 오차, 방향) | 무료 |
+| 촬영 | 사진을 찍은 순간의 위치·방향·이동 상태를 함께 저장, 사진 EXIF에도 기록 | 무료 |
+| 사진 | 날짜순 보기, 분류, 여러 장 골라 보내기 | 무료 |
+| 기록 | 하루의 이동과 사진을 시간순으로 보기 | Pro |
 | | 기록 보고서 (PDF 저장·공유) | Pro |
-| | 저장 기록 관리 (날짜별 보기·삭제) | Pro |
+| 설정 | 분류 관리, 권한 설정, 구독 관리 | 무료 |
+| | 날짜를 골라 기록 지우기 | Pro |
 
 Pro는 월간/연간 자동 갱신 구독입니다. 안드로이드는 Google Play 결제, 아이폰은 App Store 결제를 씁니다.
 구독이 끝나도 기록은 지워지지 않습니다.
@@ -29,23 +29,26 @@ Pro는 월간/연간 자동 갱신 구독입니다. 안드로이드는 Google Pl
 
 ```
 app/                  안드로이드 앱 (Kotlin)
-  src/main/java/...   화면(Activity)과 센서, 저장, 결제(billing/)
+  src/main/assets/ui/ 두 앱이 같이 쓰는 화면 (HTML, CSS, JavaScript)
+  src/main/java/...   센서, 저장, 사진 촬영, 결제(billing/)
 ios/                  아이폰 앱 (Swift)
-  NOWHERE/Core/       위치·동작 센서, 기록 저장, 화면 공통 부분
-  NOWHERE/Screens/    화면들 (안드로이드와 같은 HTML을 WebView로 표시)
+  NOWHERE/Core/       위치·동작 센서, 기록 저장, 화면에 넘기는 자료
+  NOWHERE/Screens/    지도·사진·기록·설정 화면과 보고서 (assets/ui를 WebView로 표시)
   NOWHERE/Billing/    Pro 구독 (StoreKit 2)
   README.md           아이폰 앱 설명, App Store 출시 준비
 .github/workflows/    자동 빌드 (android.yml, ios.yml)
 codemagic.yaml        Codemagic에서 아이폰 앱을 TestFlight에 올리는 설정
+tests/ui/             화면 계산 시험 (node --test tests/ui/core.test.js)
 docs/                 설계 문서 (Pro 구독)
 ```
 
-두 앱의 화면은 같은 HTML로 되어 있습니다. 화면을 고칠 때는 안드로이드의 `*Activity.kt`와 아이폰의 `ios/NOWHERE/Screens/*HTML.swift`를 함께 고쳐 주세요.
+두 앱의 화면은 `app/src/main/assets/ui/` 한 곳에 있습니다. 여기를 고치면 안드로이드와 아이폰이 함께 바뀝니다. 결제 화면만 앱마다 따로 있습니다.
+글꼴은 Pretendard(SIL OFL)에서 자주 쓰는 한글 2,350자와 영문만 남긴 것이고, 지도는 Leaflet(BSD)입니다. 허가 문서는 같은 폴더에 있습니다.
 
 | 항목 | 안드로이드 | 아이폰 |
 | --- | --- | --- |
 | 앱 ID | `com.auratechnologies.nowhere` | `com.auratechnologies.nowhere` |
-| 버전 | 5.3 (9) | 5.3 (9) |
+| 버전 | 5.4 (10) | 5.4 (9) |
 | 최소 OS | Android 7.0 (API 24) | iOS 15 |
 | 위치·센서 | Fused Location, 자이로·가속도·기압계 | CoreLocation, CoreMotion |
 | 기록 저장 | 기기 안 (SharedPreferences) | 기기 안 (앱 전용 폴더의 파일) |

@@ -4,24 +4,22 @@
 
 ## 구조
 
-안드로이드 앱의 화면은 모두 WebView 안의 HTML이라서, iOS도 같은 HTML을 WKWebView로 그대로 보여줍니다.
-HTML이 부르는 `Android.함수이름()`은 `WebScreenViewController`가 받아 iOS 코드로 연결합니다.
+화면은 안드로이드와 아이폰이 `app/src/main/assets/ui/`를 같이 씁니다. Xcode 프로젝트에는 이 폴더가 `ui`라는 폴더 참조로 들어 있어, 빌드할 때 앱에 그대로 담깁니다.
+화면이 부르는 `Android.함수이름()`은 `WebScreenViewController`가 받아 iOS 코드로 연결합니다.
 
 | 안드로이드 | iOS |
 | --- | --- |
-| `MainActivity` (홈, 위치 추적, 사진 촬영) | `Screens/MainViewController.swift` |
-| `MapActivity`, `PhotoMapActivity`, `PhotoDirectionMapActivity`, `IntegratedMapActivity`, `TimelineActivity`, `CurrentLocationActivity` | `Screens/Screens.swift` + `Screens/ScreenHTML.swift` |
+| `MainActivity` (지도·사진·기록·설정 화면, 위치 추적, 사진 촬영) | `Screens/MainViewController.swift` |
 | `ReportActivity` (보고서, PDF) | `Screens/ReportViewController.swift` |
-| `PhotoRecordsActivity` | `Screens/PhotoRecordsViewController.swift` |
-| `RecordManagementActivity` | `Screens/RecordManagementViewController.swift` |
+| `UiPage` (화면 파일 읽기) | `Core/WebScreenViewController.swift` |
+| `UiData`, `PhotoImages` (화면에 넘기는 자료, 사진 줄이기) | `Core/UiData.swift` |
+| `PhotoShare` (사진 보내기) | `Core/PhotoSharing.swift` |
 | `MovementDetector` (자이로, 가속도, 기압) | `Core/MovementDetector.swift` (CoreMotion) |
 | `DirectionSensor` (방위각) | `Core/DirectionSensor.swift` (CoreLocation 나침반) |
 | `MovementDatabase`, `PhotoDatabase` (SharedPreferences) | `Core/Records.swift` (앱 전용 폴더의 JSON 파일) |
 | Fused Location | CoreLocation |
 | 인쇄로 PDF 저장 | A4 PDF 생성 후 공유 창 (파일에 저장, 인쇄, 보내기) |
 | `billing/` (Google Play 구독, `PaywallActivity`, `ProGate`) | `Billing/ProStore.swift`, `Billing/PaywallViewController.swift` (StoreKit 2) |
-
-화면 HTML을 고칠 때는 안드로이드의 `*Activity.kt`와 iOS의 `MainHTML.swift` / `ScreenHTML.swift`를 함께 고쳐 주세요.
 
 ## 빌드
 
@@ -33,7 +31,7 @@ GitHub에 올리면 `.github/workflows/ios.yml`이 Mac에서 시뮬레이터용�
 
 ## Pro 구독 (App Store)
 
-안드로이드와 같이 시간순 기록, 보고서, 저장 기록 관리는 Pro 전용입니다. 나머지 기능은 무료입니다.
+안드로이드와 같이 시간순 기록, 보고서, 기록 지우기는 Pro 전용입니다. 나머지 기능은 무료입니다.
 결제는 StoreKit 2로 기기에서 바로 확인하며 서버는 쓰지 않습니다. 구독 확인이 안 되는 상황(오프라인 등)에서는 마지막 확인 뒤 7일까지 Pro를 유지합니다.
 
 App Store Connect에서 할 일:
@@ -51,7 +49,7 @@ App Store Connect에서 할 일:
 ```
 NOWHERE records the user's movement path and geotagged photos only on the device.
 No account or login is required. Location is used only while the app is open.
-Timeline, Report and Record Management are available with the NOWHERE Pro
+Timeline, Report and deleting records by day are available with the NOWHERE Pro
 auto-renewable subscription (monthly / yearly). Purchases can be tested with a
 Sandbox account; "구매 복원" restores purchases.
 ```

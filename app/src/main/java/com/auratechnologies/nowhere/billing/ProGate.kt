@@ -2,6 +2,8 @@ package com.auratechnologies.nowhere.billing
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import com.auratechnologies.nowhere.UiPage
 
 object ProGate {
 
@@ -22,6 +24,15 @@ object ProGate {
         activity.finish()
         return true
     }
+
+    /** Google Play의 구독 관리 화면 */
+    fun openSubscriptions(activity: Activity) = UiPage.openLink(
+        activity,
+        Uri.parse(
+            "https://play.google.com/store/account/subscriptions" +
+                "?sku=${BillingConstants.PRODUCT_ID}&package=${activity.packageName}"
+        )
+    )
 
     private fun paywallIntent(activity: Activity, target: Intent): Intent =
         Intent(activity, PaywallActivity::class.java)

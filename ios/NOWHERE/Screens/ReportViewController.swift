@@ -1,123 +1,80 @@
 import UIKit
 import WebKit
-import ImageIO
 
-/// Android ReportActivity.kt 대응: 기록 보고서 화면과 PDF 저장.
+/// Android ReportActivity.kt 대응: 기록 보고서 화면(ui/report.html)과 PDF 저장.
 final class ReportViewController: WebScreenViewController {
 
-    /// 날짜 카드에서 들어오면 그 날의 시작/끝 시각, 전체 보고서면 nil.
-    static func make(startTime: Int64? = nil, endTime: Int64? = nil) -> UIViewController? {
-        let movementDatabase = MovementDatabase.shared
-        let photoDatabase = PhotoDatabase.shared
+    /// 보고서에 넣는 사진의 긴 변 최대 크기(px). Android REPORT_PHOTO_MAX_SIDE와 같다.
+    private static let photoMaxSide = 1280
 
-        let movements: [MovementRecord]
-        let photos: [PhotoRecord]
-        if let start = startTime, let end = endTime {
-            movements = movementDatabase.getRecordsInRange(startTime: start, endTime: end)
-                .sorted { $0.timestamp < $1.timestamp }
-            photos = photoDatabase.getInRange(startTime: start, endTime: end)
-                .sorted { $0.timestamp < $1.timestamp }
-        } else {
-            movements = movementDatabase.getAllRecords().sorted { $0.timestamp < $1.timestamp }
-            photos = photoDatabase.getAll().sorted { $0.timestamp < $1.timestamp }
+    private let movements: [MovementRecord]
+    private let photos: [PhotoRecord]
+    private let spinner = UIActivityIndicatorView(style: .large)
+
+    /// day: "2026-12-24" 또는 "all". 기록이 없으면 nil.
+    static func make(day: String) -> UIViewController? {
+        var movements = MovementDatabase.shared.getAllRecords()
+        var photos = PhotoDatabase.shared.getAll()
+        if let range = UiData.dayRange(day) {
+            movements = movements.filter { range.contains($0.timestamp) }
+            photos = photos.filter { range.contains($0.timestamp) }
         }
-
         if movements.isEmpty && photos.isEmpty {
-            Toast.show("작성할 기록이 없습니다.", .long)
+            Toast.show("보고서로 만들 기록이 없어요.", .long)
             return nil
         }
-
-        let pattern = "yyyy-MM-dd HH:mm:ss"
-        let allTimes = movements.map { $0.timestamp } + photos.map { $0.timestamp }
-        let startText = Format.date(allTimes.min() ?? 0, pattern)
-        let endText = Format.date(allTimes.max() ?? 0, pattern)
-
-        let movementData: [[String: Any]] = movements.map { record in
-            [
-                "lat": record.latitude,
-                "lng": record.longitude,
-                "mode": record.transportMode,
-                "time": record.timestamp
-            ]
-        }
-
-        let photoMapData: [[String: Any]] = photos.enumerated().map { index, photo in
-            let end = Direction.endPoint(latitude: photo.latitude, longitude: photo.longitude,
-                                         azimuth: photo.azimuth, distanceMeters: 45.0)
-            return [
-                "number": index + 1,
-                "lat": photo.latitude,
-                "lng": photo.longitude,
-                "endLat": end.0,
-                "endLng": end.1,
-                "azimuth": photo.azimuth,
-                "direction": Direction.name(photo.azimuth)
-            ]
-        }
-
-        let timelineData = Screens.timelineEvents(movements: movements, photos: photos, azimuthAsText: false)
-
-        var photoHtml = ""
-        for (index, photo) in photos.enumerated() {
-            photoHtml += ReportHTML.photoCard(index: index, photo: photo,
-                                              photoDataUrl: photoDataUrl(photo) ?? "")
-        }
-
-        let html = ReportHTML.html(
-            startText: startText,
-            endText: endText,
-            movements: movements,
-            photos: photos,
-            photoHtml: photoHtml,
-            movementData: Format.json(movementData),
-            photoMapData: Format.json(photoMapData),
-            timelineData: Format.json(timelineData)
-        )
-        return ReportViewController(title: "기록 보고서", html: html)
+        return ReportViewController(movements: movements, photos: photos)
     }
 
-    /// 보고서에 넣는 사진의 긴 변 최대 크기(px). Android REPORT_PHOTO_MAX_SIDE와 같다.
-    private static let reportPhotoMaxSide = 1280
+    private init(movements: [MovementRecord], photos: [PhotoRecord]) {
+        self.movements = movements
+        self.photos = photos
+        super.init(title: "기록 보고서", page: "report.html", fullScreen: false)
+    }
 
-    /// 보고서에 사진을 직접 넣기 위해 base64 data URL로 바꾼다 (Android photoUriToBase64 대응).
-    /// 원본을 그대로 넣으면 사진이 많을 때 메모리가 부족해 앱이 꺼지므로,
-    /// 긴 변이 1280px인 사진으로 줄여서 넣는다. 원본 전체를 메모리에 올리지 않는다.
-    private static func photoDataUrl(_ photo: PhotoRecord) -> String? {
-        return autoreleasepool {
-            guard let source = CGImageSourceCreateWithURL(photo.photoFileURL as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: reportPhotoMaxSide
-            ]
-            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-                  let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.85) else { return nil }
-            return "data:image/jpeg;base64," + data.base64EncodedString()
-        }
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        // Android는 화면을 길게 누르면 PDF 인쇄 창이 열린다. iOS도 같게 하고,
-        // 찾기 쉽도록 오른쪽 위에 PDF 버튼도 둔다.
-        navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: "PDF", style: .plain, target: self, action: #selector(createPdf)
-        )
+        onBridgeCall = { [weak self] method, _ in
+            if method == "savePdf" { self?.createPdf() }
+        }
 
-        let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress(_:)))
-        longPress.minimumPressDuration = 0.8
-        webView.addGestureRecognizer(longPress)
-    }
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        spinner.accessibilityLabel = "보고서를 만드는 중"
+        view.addSubview(spinner)
+        NSLayoutConstraint.activate([
+            spinner.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: view.centerYAnchor)
+        ])
+        spinner.startAnimating()
 
-    @objc private func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
-        if gesture.state == .began {
-            createPdf()
+        // 사진을 줄이는 데 시간이 걸리므로 화면을 막지 않고 뒤에서 만든다
+        let movements = self.movements
+        let photos = self.photos
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let photoData = photos.map { photo -> [String: Any] in
+                var item = UiData.photo(photo)
+                item["img"] = UiData.imageDataUrl(photo.photoFileURL, maxSide: ReportViewController.photoMaxSide,
+                                                  quality: 0.85) as Any? ?? NSNull()
+                return item
+            }
+            let data: [String: Any] = ["moves": movements.map { UiData.move($0) }, "photos": photoData]
+            // 분류 이름에 "</script>"가 있어도 페이지가 깨지지 않게 한다
+            let json = Format.json(data).replacingOccurrences(of: "</", with: "<\\/")
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.spinner.stopAnimating()
+                self.loadPage(replacing: "/*REPORT_DATA*/null", with: json)
+            }
         }
     }
 
     /// Android createPdfFromWebView 대응: A4 크기로 나눈 PDF를 만들고 저장·공유·인쇄 창을 연다.
-    @objc private func createPdf() {
+    private func createPdf() {
         guard presentedViewController == nil else { return }
 
         let renderer = UIPrintPageRenderer()
@@ -143,12 +100,12 @@ final class ReportViewController: WebScreenViewController {
         do {
             try pdfData.write(to: url, options: .atomic)
         } catch {
-            Toast.show("PDF를 만들 수 없습니다.", .long)
+            Toast.show("PDF를 만들 수 없어요.", .long)
             return
         }
 
         let activity = UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        activity.popoverPresentationController?.barButtonItem = navigationItem.rightBarButtonItem
+        activity.popoverPresentationController?.sourceView = webView
         present(activity, animated: true)
     }
 }

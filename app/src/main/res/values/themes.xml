@@ -1,9 +1,6 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Base.Theme.NOWHERE" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+<resources>
+    <!-- 화면이 밝은 바탕 하나로 만들어져 있어 어두운 모드에서도 밝게 둔다 -->
+    <style name="Theme.NOWHERE" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
     </style>
-
-    <style name="Theme.NOWHERE" parent="Base.Theme.NOWHERE" />
 </resources>

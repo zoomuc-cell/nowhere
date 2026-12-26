@@ -2,7 +2,7 @@ import UIKit
 import StoreKit
 
 /// Android billing/PaywallActivity.kt + ProGate.kt 대응.
-/// Pro 전용 화면(시간순 기록, 보고서, 저장 기록 관리)을 누르면 구독하지 않은 경우 이 화면이 먼저 뜬다.
+/// Pro 전용 기능(시간순 기록, 보고서, 기록 지우기)을 누르면 구독하지 않은 경우 이 화면이 먼저 뜬다.
 enum ProGate {
     /// Pro면 makeTarget()이 만든 화면을 열고, 아니면 결제 화면을 연다.
     /// 결제가 끝나면 결제 화면이 목표 화면으로 바뀐다.
@@ -21,6 +21,10 @@ enum ProGate {
 
 final class PaywallViewController: UIViewController {
 
+    private static let ink = UIColor(red: 0x0C / 255, green: 0x1C / 255, blue: 0x2E / 255, alpha: 1)
+    private static let sub = UIColor(red: 0x4A / 255, green: 0x5B / 255, blue: 0x6B / 255, alpha: 1)
+    private static let soft = UIColor(red: 0xEA / 255, green: 0xEF / 255, blue: 0xF2 / 255, alpha: 1)
+
     private let makeTarget: () -> UIViewController?
     private var navigated = false
     private var loading = false
@@ -36,7 +40,7 @@ final class PaywallViewController: UIViewController {
     init(makeTarget: @escaping () -> UIViewController?) {
         self.makeTarget = makeTarget
         super.init(nibName: nil, bundle: nil)
-        title = "NOWHERE Pro"
+        title = nil
     }
 
     required init?(coder: NSCoder) {
@@ -49,7 +53,7 @@ final class PaywallViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = .white
         buildUI()
         NotificationCenter.default.addObserver(self, selector: #selector(proChanged),
                                                name: .proStatusChanged, object: nil)
@@ -90,19 +94,32 @@ final class PaywallViewController: UIViewController {
             stack.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -24)
         ])
 
-        let titleLabel = label("NOWHERE Pro", size: 28, weight: .bold)
+        let titleLabel = label("NOWHERE Pro", size: 30, weight: .bold)
         stack.addArrangedSubview(titleLabel)
+        stack.setCustomSpacing(4, after: titleLabel)
+        let lead = label("지금까지 쌓인 기록도 바로 볼 수 있어요.", size: 17, weight: .regular, color: PaywallViewController.sub)
+        stack.addArrangedSubview(lead)
+        stack.setCustomSpacing(24, after: lead)
 
-        let benefits = label("• 시간순 기록(타임라인)\n• 저장 기록 관리\n• 기록 보고서 생성·내보내기\n• 그동안 쌓인 모든 기록을 바로 확인",
-                             size: 17, weight: .regular)
-        stack.addArrangedSubview(benefits)
-        stack.setCustomSpacing(24, after: benefits)
+        let features = [
+            ("시간순 기록", "언제 어디로 움직였고 어디서 찍었는지 하루를 이어서 봐요."),
+            ("보고서", "지도와 사진, 위치 기록을 PDF 한 부로 만들어요."),
+            ("기록 지우기", "날짜를 골라 위치와 사진을 지워요.")
+        ]
+        for (name, body) in features {
+            let nameLabel = label(name, size: 18, weight: .bold)
+            let bodyLabel = label(body, size: 16, weight: .regular, color: PaywallViewController.sub)
+            stack.addArrangedSubview(nameLabel)
+            stack.setCustomSpacing(2, after: nameLabel)
+            stack.addArrangedSubview(bodyLabel)
+            stack.setCustomSpacing(20, after: bodyLabel)
+        }
 
-        statusLabel.text = "구독 정보를 불러오는 중…"
-        statusLabel.font = .systemFont(ofSize: 15)
-        statusLabel.textColor = .secondaryLabel
+        statusLabel.font = .systemFont(ofSize: 16)
+        statusLabel.textColor = PaywallViewController.ink
         statusLabel.numberOfLines = 0
         stack.addArrangedSubview(statusLabel)
+        showStatus("구독 정보를 불러오는 중이에요.")
 
         configure(monthlyButton, title: "월간 구독", filled: true, action: #selector(buyMonthly))
         configure(yearlyButton, title: "연간 구독", filled: true, action: #selector(buyYearly))
@@ -113,8 +130,7 @@ final class PaywallViewController: UIViewController {
         [monthlyButton, yearlyButton, restoreButton, manageButton].forEach { stack.addArrangedSubview($0) }
 
         let notice = label("구독은 Apple ID 계정으로 결제되며, 현재 기간이 끝나기 최소 24시간 전에 해지하지 않으면 같은 기간·가격으로 자동 갱신됩니다. 구독 관리와 해지는 '구독 관리' 버튼이나 iPhone 설정 > Apple ID > 구독에서 할 수 있습니다. 기록 데이터는 구독 여부와 관계없이 기기에 그대로 남습니다.",
-                           size: 13, weight: .regular)
-        notice.textColor = .secondaryLabel
+                           size: 14, weight: .regular, color: PaywallViewController.sub)
         stack.setCustomSpacing(24, after: manageButton)
         stack.addArrangedSubview(notice)
 
@@ -132,27 +148,29 @@ final class PaywallViewController: UIViewController {
         stack.addArrangedSubview(links)
     }
 
-    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight) -> UILabel {
+    private func showStatus(_ text: String) {
+        statusLabel.text = text
+        statusLabel.isHidden = text.isEmpty
+    }
+
+    private func label(_ text: String, size: CGFloat, weight: UIFont.Weight,
+                       color: UIColor = PaywallViewController.ink) -> UILabel {
         let label = UILabel()
         label.text = text
         label.font = .systemFont(ofSize: size, weight: weight)
+        label.textColor = color
         label.numberOfLines = 0
         return label
     }
 
     private func configure(_ button: UIButton, title: String, filled: Bool, action: Selector) {
         button.setTitle(title, for: .normal)
-        button.titleLabel?.font = .systemFont(ofSize: 17, weight: filled ? .semibold : .regular)
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 50).isActive = true
-        button.layer.cornerRadius = 12
-        if filled {
-            button.backgroundColor = UIColor(red: 0x66 / 255, green: 0x72 / 255, blue: 0x7e / 255, alpha: 1)
-            button.setTitleColor(.white, for: .normal)
-            button.setTitleColor(UIColor(white: 1, alpha: 0.5), for: .disabled)
-        } else {
-            button.layer.borderWidth = 1
-            button.layer.borderColor = UIColor.separator.cgColor
-        }
+        button.titleLabel?.font = .systemFont(ofSize: 17, weight: .bold)
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 56).isActive = true
+        button.layer.cornerRadius = 18
+        button.backgroundColor = filled ? PaywallViewController.ink : PaywallViewController.soft
+        button.setTitleColor(filled ? .white : PaywallViewController.ink, for: .normal)
+        button.setTitleColor(filled ? UIColor(white: 1, alpha: 0.5) : PaywallViewController.sub, for: .disabled)
         button.addTarget(self, action: action, for: .touchUpInside)
     }
 
@@ -161,7 +179,7 @@ final class PaywallViewController: UIViewController {
     private func loadPlans() {
         guard !loading else { return }
         loading = true
-        statusLabel.text = "구독 정보를 불러오는 중…"
+        showStatus("구독 정보를 불러오는 중이에요.")
         Task { @MainActor in
             defer { loading = false }
             do {
@@ -173,16 +191,16 @@ final class PaywallViewController: UIViewController {
                 yearly = nil
             }
             if let monthly = monthly {
-                monthlyButton.setTitle("월간 구독 · \(monthly.displayPrice)/월", for: .normal)
+                monthlyButton.setTitle("월간 구독, 한 달 \(monthly.displayPrice)", for: .normal)
                 monthlyButton.isEnabled = true
             }
             if let yearly = yearly {
-                yearlyButton.setTitle("연간 구독 · \(yearly.displayPrice)/년", for: .normal)
+                yearlyButton.setTitle("연간 구독, 1년 \(yearly.displayPrice)", for: .normal)
                 yearlyButton.isEnabled = true
             }
-            statusLabel.text = (monthly == nil && yearly == nil)
-                ? "구독 정보를 불러올 수 없습니다. 인터넷 연결을 확인한 뒤 다시 열어 주세요."
-                : ""
+            showStatus((monthly == nil && yearly == nil)
+                ? "구독 정보를 불러올 수 없어요. 인터넷 연결을 확인한 뒤 다시 열어 주세요."
+                : "")
         }
     }
 
@@ -199,11 +217,11 @@ final class PaywallViewController: UIViewController {
             case .success:
                 proceedToTarget()
             case .pending:
-                statusLabel.text = "결제 확인 중입니다. 승인되면 자동으로 Pro가 활성화됩니다."
+                showStatus("결제를 확인하고 있어요. 승인되면 Pro가 자동으로 켜져요.")
             case .cancelled:
                 break
             case .failed:
-                Toast.show("결제 중 오류가 발생했습니다. 다시 시도해 주세요.")
+                Toast.show("결제하지 못했어요. 다시 시도해 주세요.")
             }
         }
     }
@@ -217,9 +235,9 @@ final class PaywallViewController: UIViewController {
             case .some(true):
                 proceedToTarget()
             case .some(false):
-                Toast.show("복원할 구독이 없습니다.")
+                Toast.show("복원할 구독이 없어요.")
             case .none:
-                Toast.show("App Store에 연결할 수 없습니다.")
+                Toast.show("App Store에 연결할 수 없어요.")
             }
         }
     }
@@ -230,7 +248,7 @@ final class PaywallViewController: UIViewController {
             do {
                 try await AppStore.showManageSubscriptions(in: scene)
             } catch {
-                Toast.show("구독 관리 화면을 열 수 없습니다.")
+                Toast.show("구독 관리 화면을 열 수 없어요.")
             }
             await ProStore.shared.refresh()
         }

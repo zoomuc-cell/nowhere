@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NOWHERE</title>
+<link rel="stylesheet" href="leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <main class="view" id="view-map">
+    <div id="map"></div>
+    <div class="map-top">
+      <button class="day" data-act="calendar"><span id="map-day">오늘</span><svg class="ic"><use href="#i-down"/></svg></button>
+      <button class="gps" id="gps" data-act="location"></button>
+    </div>
+    <button class="round fab" data-act="locate" aria-label="내 위치로 이동"><svg class="ic"><use href="#i-loc"/></svg></button>
+    <div class="map-panel" id="map-panel"></div>
+  </main>
+  <main class="view page" id="view-photos" hidden></main>
+  <main class="view page" id="view-records" hidden></main>
+  <main class="view page" id="view-settings" hidden></main>
+  <nav class="tabs" id="tabs">
+    <button data-act="tab" data-v="map"><svg class="ic"><use href="#i-map"/></svg>지도</button>
+    <button data-act="tab" data-v="photos"><svg class="ic"><use href="#i-photo"/></svg>사진</button>
+    <button class="shutter" data-act="capture" aria-label="사진 찍기"><i></i></button>
+    <button data-act="tab" data-v="records"><svg class="ic"><use href="#i-list"/></svg>기록</button>
+    <button data-act="tab" data-v="settings"><svg class="ic"><use href="#i-gear"/></svg>설정</button>
+  </nav>
+  <div class="select-bar" id="select-bar" hidden></div>
+</div>
+<section id="detail" role="dialog" aria-modal="true" aria-label="사진 자세히 보기" hidden></section>
+<div id="scrim" data-act="close" hidden></div>
+<section id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden></section>
+<div id="toast" role="status" aria-live="polite"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M14.7 9h.1"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 6h.1M5 12h.1M5 18h.1M9.5 6H20M9.5 12H20M9.5 18H20"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></symbol>
+  <symbol id="i-loc" viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M12 7a5 5 0 100 10 5 5 0 000-10z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.5L12 3.5l4 4M5 12v8h14v-8"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></symbol>
+</svg>
+<script src="leaflet.js"></script>
+<script src="core.js"></script>
+<script src="mapkit.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

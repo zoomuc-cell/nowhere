@@ -26,10 +26,11 @@
         tools:targetApi="31"
         android:icon="@mipmap/ic_launcher"
         android:label="${appLabel}"
-        android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+        android:theme="@style/Theme.NOWHERE">
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -38,40 +39,9 @@
         </activity>
 
         <activity
-            android:name=".MapActivity"
-            android:label="경로 지도"
-            android:exported="false" />
-        <activity
-            android:name=".PhotoRecordsActivity"
-            android:label="촬영 사진 기록"
-            android:exported="false" />
-        <activity
-            android:name=".PhotoMapActivity"
-            android:label="사진 촬영 위치"
-            android:exported="false" />
-        <activity
-            android:name=".PhotoDirectionMapActivity"
-            android:label="사진 촬영 방향"
-            android:exported="false" />
-        <activity
-            android:name=".IntegratedMapActivity"
-            android:label="통합 기록 지도"
-            android:exported="false" />
-        <activity
-            android:name=".TimelineActivity"
-            android:label="시간순 기록"
-            android:exported="false" />
-        <activity
             android:name=".ReportActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:label="기록 보고서"
-            android:exported="false" />
-        <activity
-            android:name=".RecordManagementActivity"
-            android:label="저장 기록 관리"
-            android:exported="false" />
-        <activity
-            android:name=".CurrentLocationActivity"
-            android:label="현재 위치"
             android:exported="false" />
         <activity
             android:name=".billing.PaywallActivity"

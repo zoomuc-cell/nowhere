@@ -1,9 +1,14 @@
 package com.auratechnologies.nowhere.billing
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -58,80 +63,126 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
         super.onStop()
     }
 
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun label(value: String, size: Float, color: Int, bold: Boolean, top: Int) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            setLineSpacing(0f, 1.2f)
+            if (bold) typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, dp(top), 0, 0)
+        }
+
+    private fun button(value: String, primary: Boolean, onClick: () -> Unit) = Button(this).apply {
+        text = value
+        textSize = 17f
+        isAllCaps = false
+        typeface = Typeface.DEFAULT_BOLD
+        stateListAnimator = null
+        minHeight = dp(56)
+        val fill = rounded(if (primary) INK else SOFT, 18)
+        background = RippleDrawable(ColorStateList.valueOf(0x33808080), fill, null)
+        val color = if (primary) Color.WHITE else INK
+        setTextColor(
+            ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf((color and 0xFFFFFF) or 0x80000000.toInt(), color)
+            )
+        )
+        setOnClickListener { onClick() }
+    }
+
+    private fun LinearLayout.addSpaced(view: View, top: Int) = addView(
+        view,
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(top) }
+    )
+
     private fun buildUi() {
-        val scrollView = ScrollView(this)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(40, 50, 40, 60)
+            setPadding(dp(24), dp(8), dp(24), dp(32))
         }
 
-        container.addView(TextView(this).apply {
-            text = "NOWHERE Pro"
-            textSize = 28f
-            setPadding(0, 0, 0, 24)
-        })
+        container.addView(
+            TextView(this).apply {
+                text = "닫기"
+                textSize = 17f
+                setTextColor(BLUE)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = dp(48)
+                minWidth = dp(48)
+                setOnClickListener { finish() }
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
 
-        container.addView(TextView(this).apply {
-            text = "• 시간순 기록(타임라인)\n" +
-                    "• 저장 기록 관리\n" +
-                    "• 기록 보고서 생성·내보내기\n" +
-                    "• 그동안 쌓인 모든 기록을 바로 확인"
-            textSize = 17f
-            setLineSpacing(8f, 1f)
-            setPadding(0, 0, 0, 30)
-        })
+        container.addView(label("NOWHERE Pro", 30f, INK, true, 12))
+        container.addView(label("지금까지 쌓인 기록도 바로 볼 수 있어요.", 17f, SUB, false, 4))
 
-        statusText = TextView(this).apply {
-            text = "구독 정보를 불러오는 중…"
-            textSize = 15f
-            setPadding(0, 0, 0, 20)
+        listOf(
+            "시간순 기록" to "언제 어디로 움직였고 어디서 찍었는지 하루를 이어서 봐요.",
+            "보고서" to "지도와 사진, 위치 기록을 PDF 한 부로 만들어요.",
+            "기록 지우기" to "날짜를 골라 위치와 사진을 지워요."
+        ).forEach { (title, body) ->
+            container.addView(label(title, 18f, INK, true, 22))
+            container.addView(label(body, 16f, SUB, false, 2))
         }
+
+        statusText = label("구독 정보를 불러오는 중이에요.", 16f, INK, false, 28)
         container.addView(statusText)
 
-        monthlyButton = Button(this).apply {
-            text = "월간 구독"
-            isEnabled = false
-            setOnClickListener { purchase(BillingConstants.PLAN_MONTHLY) }
-        }
-        container.addView(monthlyButton)
+        monthlyButton = button("월간 구독", true) { purchase(BillingConstants.PLAN_MONTHLY) }
+        monthlyButton.isEnabled = false
+        container.addSpaced(monthlyButton, 16)
 
-        yearlyButton = Button(this).apply {
-            text = "연간 구독"
-            isEnabled = false
-            setOnClickListener { purchase(BillingConstants.PLAN_YEARLY) }
-        }
-        container.addView(yearlyButton)
+        yearlyButton = button("연간 구독", true) { purchase(BillingConstants.PLAN_YEARLY) }
+        yearlyButton.isEnabled = false
+        container.addSpaced(yearlyButton, 10)
 
-        container.addView(Button(this).apply {
-            text = "구매 복원"
-            setOnClickListener {
-                BillingManager.get().refresh { pro, verified ->
-                    if (pro || isFinishing) return@refresh
-                    val message = if (verified) {
-                        "복원할 구독이 없습니다."
-                    } else {
-                        "Google Play에 연결할 수 없습니다."
-                    }
-                    Toast.makeText(this@PaywallActivity, message, Toast.LENGTH_SHORT).show()
+        container.addSpaced(button("구매 복원", false) {
+            BillingManager.get().refresh { pro, verified ->
+                if (pro || isFinishing) return@refresh
+                val message = if (verified) {
+                    "복원할 구독이 없어요."
+                } else {
+                    "Google Play에 연결할 수 없어요."
                 }
+                Toast.makeText(this@PaywallActivity, message, Toast.LENGTH_SHORT).show()
             }
-        })
+        }, 24)
 
-        container.addView(Button(this).apply {
-            text = "구독 관리"
-            setOnClickListener { openSubscriptionManagement() }
-        })
+        container.addSpaced(button("구독 관리", false) { ProGate.openSubscriptions(this) }, 10)
 
-        container.addView(TextView(this).apply {
-            text = "구독은 Google Play 계정으로 결제되며, 해지하지 않으면 자동 갱신됩니다. 언제든지 Google Play에서 해지할 수 있습니다."
-            textSize = 13f
-            setPadding(0, 30, 0, 0)
-        })
+        container.addView(
+            label(
+                "구독은 Google Play 계정으로 결제되며, 해지하지 않으면 자동 갱신됩니다. 언제든지 Google Play에서 해지할 수 있습니다.",
+                14f, SUB, false, 20
+            )
+        )
 
-        scrollView.addView(container)
+        val scrollView = ScrollView(this).apply {
+            setBackgroundColor(Color.WHITE)
+            addView(container)
+        }
         // targetSdk 35+ 기기는 edge-to-edge가 강제되므로 상태바/내비게이션바 영역만큼 띄운다
         ViewCompat.setOnApplyWindowInsetsListener(scrollView) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
@@ -148,12 +199,12 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
             if (result.responseCode != BillingResponseCode.OK || details == null) {
                 statusText.text = when (result.responseCode) {
                     BillingResponseCode.BILLING_UNAVAILABLE ->
-                        "이 기기에서는 Google Play 결제를 사용할 수 없습니다."
+                        "이 기기에서는 Google Play 결제를 사용할 수 없어요."
                     BillingResponseCode.SERVICE_DISCONNECTED,
                     BillingResponseCode.SERVICE_UNAVAILABLE ->
-                        "Google Play에 연결할 수 없습니다."
+                        "Google Play에 연결할 수 없어요."
                     else ->
-                        "구독 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
+                        "구독 정보를 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요."
                 }
                 return@queryPlans
             }
@@ -163,19 +214,20 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
             val yearlyPrice = priceOf(details, BillingConstants.PLAN_YEARLY)
 
             if (monthlyPrice != null) {
-                monthlyButton.text = "월간 구독 · $monthlyPrice/월"
+                monthlyButton.text = "월간 구독, 한 달 $monthlyPrice"
                 monthlyButton.isEnabled = true
             }
             if (yearlyPrice != null) {
-                yearlyButton.text = "연간 구독 · $yearlyPrice/년"
+                yearlyButton.text = "연간 구독, 1년 $yearlyPrice"
                 yearlyButton.isEnabled = true
             }
 
             statusText.text = if (monthlyPrice == null && yearlyPrice == null) {
-                "구독 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요."
+                "구독 정보를 불러올 수 없어요. 잠시 뒤 다시 시도해 주세요."
             } else {
                 ""
             }
+            statusText.visibility = if (statusText.text.isEmpty()) View.GONE else View.VISIBLE
         }
     }
 
@@ -198,19 +250,7 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
     }
 
     private fun showPurchaseError() {
-        Toast.makeText(this, "결제 중 오류가 발생했습니다. 다시 시도해 주세요.", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun openSubscriptionManagement() {
-        val uri = Uri.parse(
-            "https://play.google.com/store/account/subscriptions" +
-                    "?sku=${BillingConstants.PRODUCT_ID}&package=$packageName"
-        )
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "구독 관리 화면을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
-        }
+        Toast.makeText(this, "결제하지 못했어요. 다시 시도해 주세요.", Toast.LENGTH_SHORT).show()
     }
 
     /** Pro 상태가 되면 원래 가려던 화면으로 이동하고 종료. 한 번만 실행. */
@@ -228,7 +268,8 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
 
     override fun onPurchasePending() {
         if (!::statusText.isInitialized) return
-        statusText.text = "결제 확인 중입니다. 완료되면 자동으로 Pro가 활성화됩니다."
+        statusText.visibility = View.VISIBLE
+        statusText.text = "결제를 확인하고 있어요. 끝나면 Pro가 자동으로 켜져요."
     }
 
     override fun onPurchaseError(result: BillingResult) {
@@ -242,5 +283,10 @@ class PaywallActivity : AppCompatActivity(), BillingManager.Listener {
 
     companion object {
         const val EXTRA_TARGET_INTENT = "target_intent"
+
+        private const val INK = 0xFF0C1C2E.toInt()
+        private const val SUB = 0xFF4A5B6B.toInt()
+        private const val SOFT = 0xFFEAEFF2.toInt()
+        private const val BLUE = 0xFF1259C3.toInt()
     }
 }
