@@ -42,6 +42,12 @@ jobs:
             build | tee build.log | grep -E 'error:|warning:|BUILD' || true
           grep -q 'BUILD SUCCEEDED' build.log
 
+      # 화면 파일(app/src/main/assets/ui)이 빠지면 빌드는 되지만 앱이 빈 화면으로 뜬다
+      - name: Check bundled screens
+        run: |
+          app=$(find ~/Library/Developer/Xcode/DerivedData -type d -path '*Debug-iphonesimulator/NOWHERE.app' | head -1)
+          for f in index.html app.js style.css report.html font.woff2; do test -s "$app/ui/$f"; done
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
